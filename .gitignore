@@ -1,0 +1,63 @@
+# ==============================================================================
+# PowerDromeRecomp .gitignore
+# Strictly excludes all copyrighted original Amiga assets, user overrides,
+# local builds, and pre-built executables — NEVER commit copyrighted files!
+# ==============================================================================
+
+# Copyrighted original game archives, disk images, & extracted assets
+OriginalAssets/
+extracted/
+exported_assets/
+overrides/
+overrides_dump/
+*.adf
+*.ADF
+*.lha
+*.LHA
+*.lzh
+*.LZH
+*.dms
+*.DMS
+*.ipf
+*.IPF
+*.zip
+*.ZIP
+Disk.1
+*.Slave
+*.slave
+PD
+PDArtwork/
+PDBobs/
+PDData/
+PDSounds/
+
+# Build outputs, locally built executables, & packaging artifacts
+build/
+out/
+dist/
+cmake-build-*/
+_CPack_Packages/
+/powerdrome
+/powerdrome.exe
+*.exe
+*.pdb
+*.tar.gz
+*.tgz
+
+# Local runtime state & user configs
+powerdrome_settings.cfg
+highscores_local.tab
+*.log
+*.ppm
+
+# IDE, Python & OS junk
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.ncb
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
