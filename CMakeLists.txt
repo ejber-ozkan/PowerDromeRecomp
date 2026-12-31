@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(PD_BUILD_LAUNCHER "Build standalone native C++20 GUI Launcher (PowerDromeRecomp_Launcher)" ON)
+
 include(FetchContent)
 
 # --- SDL2 (Cross-platform Window, Input, OpenGL Context, Audio) ---
@@ -31,12 +33,68 @@ FetchContent_Declare(
     GIT_TAG        master
     GIT_SHALLOW    TRUE
 )
-FetchContent_GetProperties(stb)
-if(NOT stb_POPULATED)
-    FetchContent_Populate(stb)
-endif()
+FetchContent_MakeAvailable(stb)
 
 find_package(OpenGL REQUIRED)
+
+# --- Optional Standalone Native C++20 GUI Launcher (SDL2 + OpenGL 3.3 + Dear ImGui) ---
+# Compiles directly to a small, clean native executable (zero Python, zero PyInstaller!)
+if(PD_BUILD_LAUNCHER)
+    FetchContent_Declare(
+        imgui
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG        v1.91.8
+        GIT_SHALLOW    TRUE
+    )
+    FetchContent_MakeAvailable(imgui)
+
+    add_library(pd_imgui STATIC
+        ${imgui_SOURCE_DIR}/imgui.cpp
+        ${imgui_SOURCE_DIR}/imgui_draw.cpp
+        ${imgui_SOURCE_DIR}/imgui_tables.cpp
+        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl2.cpp
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+    )
+    target_include_directories(pd_imgui PUBLIC
+        ${imgui_SOURCE_DIR}
+        ${imgui_SOURCE_DIR}/backends
+    )
+    if(TARGET SDL2::SDL2-static)
+        target_link_libraries(pd_imgui PUBLIC SDL2::SDL2-static OpenGL::GL)
+    elseif(TARGET SDL2::SDL2)
+        target_link_libraries(pd_imgui PUBLIC SDL2::SDL2 OpenGL::GL)
+    else()
+        target_link_libraries(pd_imgui PUBLIC SDL2-static OpenGL::GL)
+    endif()
+
+    set(PD_LAUNCHER_SRCS tools/pd_launcher/main.cpp)
+    if(WIN32)
+        list(APPEND PD_LAUNCHER_SRCS
+            tools/pd_launcher/launcher.rc
+            tools/pd_launcher/launcher.manifest
+        )
+    endif()
+    add_executable(PowerDromeRecomp_Launcher ${PD_LAUNCHER_SRCS})
+    target_include_directories(PowerDromeRecomp_Launcher PRIVATE ${stb_SOURCE_DIR})
+    target_link_libraries(PowerDromeRecomp_Launcher PRIVATE pd_imgui OpenGL::GL)
+    if(WIN32)
+        target_link_libraries(PowerDromeRecomp_Launcher PRIVATE comdlg32 ole32 shell32)
+        if(MSVC)
+            target_compile_options(PowerDromeRecomp_Launcher PRIVATE /W4 /wd4100 /wd4244 /wd4996)
+            target_link_options(PowerDromeRecomp_Launcher PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+        endif()
+    elseif(APPLE)
+        target_compile_definitions(PowerDromeRecomp_Launcher PRIVATE GL_SILENCE_DEPRECATION)
+    endif()
+
+    add_custom_command(TARGET PowerDromeRecomp_Launcher POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:PowerDromeRecomp_Launcher>
+            ${CMAKE_SOURCE_DIR}/$<TARGET_FILE_NAME:PowerDromeRecomp_Launcher>
+        COMMENT "Staging $<TARGET_FILE_NAME:PowerDromeRecomp_Launcher> to main folder for direct launch"
+    )
+endif()
 
 add_executable(powerdrome
     src/main.cpp

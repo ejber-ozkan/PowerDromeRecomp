@@ -39,6 +39,8 @@ cmake-build-*/
 _CPack_Packages/
 /powerdrome
 /powerdrome.exe
+/PowerDromeRecomp_Launcher
+/PowerDromeRecomp_Launcher.exe
 *.exe
 *.pdb
 *.tar.gz

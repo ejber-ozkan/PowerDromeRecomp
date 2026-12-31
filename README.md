@@ -16,11 +16,12 @@ A cross-platform (**Windows, macOS, Linux**) clean-room **C++20 / OpenGL 3.3 sta
 - **Authentic Asset Decoding:** Full IFF ILBM / ByteRun1 artwork loader, `PanelComp` RLE cockpit gauge decoder, `boblib` / `BobLib2` sprite libraries (remapped through `COCKPIT`'s authentic 16-color palette for `JOY0..4` animated joystick, `STARTLT0..7` starting lights, `DAMG0..56`, `FLAG1..3`, and lightning bolts), `.Trk` 3D trough track loader (all 7 championship planets + `Pits.Trk`), `.Msh` animated moving track gates (`Champ2`/`3`/`4`), and `Demo.Lap` flythrough playback.
 - **High-Refresh Interpolated 3D Rendering:** Fixed 50 Hz Amiga physics simulation decoupled from silky **60 / 120 / 144+ FPS** interpolated 3D rendering, grounded rival drop-shadows, working rear-view mirror (top mirror & large MFD mirror toggle), and dynamic weather lightning storms (`F9`).
 
-### Cross-Platform GUI Builder & Launcher (`powerdrome_launcher.py`)
-- **All-Platform Graphical Setup & Launch UI:** Modern dark-themed Tkinter launcher for **Windows** (`Launch_Powerdrome.bat`), **macOS** (`Launch_Powerdrome.command`), and **Linux** (`Launch_Powerdrome.sh`):
+### Cross-Platform Native C++20 GUI Builder & Launcher (`PowerDromeRecomp_Launcher`)
+- **Zero-Python, Zero-PyInstaller Native Launcher (`tools/pd_launcher/`):** Compiled directly as a clean native C++20 binary (**SDL2 + OpenGL 3.3 + Dear ImGui**) with proper Windows `VERSIONINFO` metadata and `asInvoker` UAC manifest (`launcher.rc` / `launcher.manifest`) — fast startup, tiny footprint, native OS drag-and-drop and file/folder pickers, and zero PyInstaller self-extracting bootloader AV false positives.
+- **Source-Checkout Fallback (`powerdrome_launcher.py`):** The click-to-launch wrappers (**Windows** `Launch_Powerdrome.bat`, **macOS** `Launch_Powerdrome.command`, **Linux** `Launch_Powerdrome.sh`) automatically run `./PowerDromeRecomp_Launcher(.exe)` when built, and fall back to `powerdrome_launcher.py` (Python 3 + Tkinter) on a fresh source checkout:
   - Drop or select your `.adf`, `.lha`, `.zip`, or extracted folder with SHA-256 verification against [CHECKSUMS.md](CHECKSUMS.md).
   - Live **Build Dependencies** checker with official **Download Links...** dialog and one-click **Install Missing Dependencies** (`winget` / Homebrew + Xcode CLT / `apt` / `dnf` / `pacman`).
-  - Stages the built executable (`powerdrome.exe` on Windows, `./powerdrome` on macOS/Linux) directly into the **main root folder** so you can double-click it anytime or click **▶ Play Powerdrome** in the launcher.
+  - Stages both `powerdrome(.exe)` and `PowerDromeRecomp_Launcher(.exe)` directly into the **main root folder** so you can double-click either anytime.
   - One-click **Export Editable PNGs & WAVs** button, progress bar, collapsible build log, and quick links to `overrides/` and `shaders/`.
 - **Native In-App Drag & Drop Onboarding:** Launching `powerdrome` before selecting assets opens a built-in SDL2 drag-and-drop screen to mount your `.adf` / `.lha` / folder immediately.
 
@@ -51,7 +52,7 @@ A cross-platform (**Windows, macOS, Linux**) clean-room **C++20 / OpenGL 3.3 sta
 
 ## Dependencies & Download Links
 
-> **Open-source C++ libraries fetched automatically by CMake during build:** [SDL2 (`release-2.30.10`)](https://github.com/libsdl-org/SDL) and [stb](https://github.com/nothings/stb). You do not need to download them manually.
+> **Open-source C++ libraries fetched automatically by CMake during build:** [SDL2 (`release-2.30.10`)](https://github.com/libsdl-org/SDL), [Dear ImGui (`v1.91.8`)](https://github.com/ocornut/imgui), and [stb](https://github.com/nothings/stb). You do not need to download them manually.
 
 | Dependency | Required? | Download Link | Notes |
 | :--- | :--- | :--- | :--- |

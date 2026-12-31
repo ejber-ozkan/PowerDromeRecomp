@@ -4,11 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+if [ -x "./PowerDromeRecomp_Launcher" ]; then
+    exec "./PowerDromeRecomp_Launcher" "$@"
+fi
+
 if command -v python3 >/dev/null 2>&1 && python3 -c "import tkinter" >/dev/null 2>&1; then
     exec python3 "./powerdrome_launcher.py" "$@"
 fi
 
-echo "Graphical UI requires Python 3 + Tkinter (e.g. sudo apt install python3-tk)."
+echo "Graphical UI requires the built native launcher or Python 3 + Tkinter (e.g. sudo apt install python3-tk)."
 echo "Download Python: https://www.python.org/downloads/"
 echo "Falling back to CLI setup script (scripts/setup.sh)..."
 exec bash "./scripts/setup.sh" "$@"
