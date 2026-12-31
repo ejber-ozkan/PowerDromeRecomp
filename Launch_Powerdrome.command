@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Powerdrome Static Recomp v0.1 — macOS Click-to-Launch Wrapper
 set -euo pipefail
 cd "$(dirname "$0")"

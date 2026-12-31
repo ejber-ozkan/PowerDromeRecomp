@@ -1,6 +1,6 @@
 # PowerDromeRecomp — v0.1
 
-A cross-platform (**Windows, macOS, Linux**) clean-room **C++20 / OpenGL 3.3 static recompilation** of the Commodore Amiga 3D hover-racer **Powerdrome (1989, Electronic Arts / Michael Powell)**, licensed under the **MIT License**.
+A cross-platform (**Windows, macOS, Linux**) clean-room **C++20 / OpenGL 3.3 static recompilation** of the Commodore Amiga 3D hover-racer **Powerdrome (1989, Electronic Arts / Michael Powell)**, licensed under **GNU GPL v3.0**.
 
 > ### Important Copyright & Bring Your Own Assets (BYOA) Notice
 > This repository contains **zero copyrighted game data, disk images, artwork, tracks, sound effects, music, or lifted binaries**. We do **not** distribute pre-built game executables.
@@ -153,4 +153,4 @@ cmake --build build --config Release --parallel
 
 - Verified Amiga release hashes: [CHECKSUMS.md](CHECKSUMS.md)
 - Open-source dependencies & attributions: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
-- Project License: **MIT License** — see [LICENSE](LICENSE).
+- Project License: **GNU General Public License v3.0 (GPL-3.0-or-later)** — see [LICENSE](LICENSE).

@@ -1,5 +1,5 @@
 @echo off
-REM SPDX-License-Identifier: MIT
+REM SPDX-License-Identifier: GPL-3.0-or-later
 REM Powerdrome Static Recomp v0.1 - Windows Click-to-Launch / Drag-and-Drop Wrapper
 setlocal
 cd /d "%~dp0"

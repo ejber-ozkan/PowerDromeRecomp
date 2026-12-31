@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # PowerDromeRecomp v0.1 — Linux / macOS Setup & Dependency Installer (BYOA)
 #
 # Usage:
@@ -30,7 +30,7 @@ OS_NAME="$(uname -s)"
 JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
 echo "=== PowerDromeRecomp v0.1 ($OS_NAME) ==="
-echo "MIT License — Bring Your Own Assets (no copyrighted files included)"
+echo "GNU GPL v3.0 — Bring Your Own Assets (no copyrighted files included)"
 echo ""
 
 check_and_install_deps() {

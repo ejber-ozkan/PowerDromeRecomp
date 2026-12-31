@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # PowerDromeRecomp v0.1 - Windows Setup & Dependency Installer (BYOA)
 #
 # Usage:
@@ -19,7 +19,7 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
 
 Write-Host "=== PowerDromeRecomp v0.1 - Windows Setup ===" -ForegroundColor Cyan
-Write-Host "MIT License - Bring Your Own Assets (no copyrighted files included)`n" -ForegroundColor DarkGray
+Write-Host "GNU GPL v3.0 - Bring Your Own Assets (no copyrighted files included)`n" -ForegroundColor DarkGray
 
 function Test-VsCompiler {
     if (Get-Command cl -ErrorAction SilentlyContinue) { return $true }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Powerdrome — Static Recompilation v0.1
 Cross-Platform BYOA Builder & Launcher UI (Windows, macOS, Linux)
@@ -583,7 +583,7 @@ class PowerdromeLauncherApp:
 
         self.footer_hint_lbl = tk.Label(
             ftr,
-            text="Enter  Choose file   •   F5  Build & Play   •   Esc  Exit   •   MIT License",
+            text="Enter  Choose file   •   F5  Build & Play   •   Esc  Exit   •   GNU GPL v3.0",
             bg=BG_ROOT,
             fg=TEXT_DIM,
             font=("Segoe UI", 9),
@@ -710,7 +710,7 @@ class PowerdromeLauncherApp:
                 fg=STATUS_OK,
             )
             self.footer_hint_lbl.configure(
-                text="Enter  Play   •   F5  Play   •   Esc  Exit   •   MIT License"
+                text="Enter  Play   •   F5  Play   •   Esc  Exit   •   GNU GPL v3.0"
             )
         elif self.selected_asset is not None:
             self.drop_title.configure(
@@ -738,7 +738,7 @@ class PowerdromeLauncherApp:
                 state="normal",
             )
             self.footer_hint_lbl.configure(
-                text="Enter  Build & Play   •   F5  Build & Play   •   Esc  Exit   •   MIT License"
+                text="Enter  Build & Play   •   F5  Build & Play   •   Esc  Exit   •   GNU GPL v3.0"
             )
         else:
             # Check if assets exist locally even though exe isn't built yet
@@ -775,7 +775,7 @@ class PowerdromeLauncherApp:
                 state="disabled",
             )
             self.footer_hint_lbl.configure(
-                text="Enter  Choose file   •   F5  Build & Play   •   Esc  Exit   •   MIT License"
+                text="Enter  Choose file   •   F5  Build & Play   •   Esc  Exit   •   GNU GPL v3.0"
             )
 
     def _on_dnd_drop(self, event: object) -> None:
