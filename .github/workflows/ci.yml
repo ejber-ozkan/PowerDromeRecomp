@@ -1,0 +1,77 @@
+name: CI (Clean-Room Build & Copyright Guard)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  copyright-hygiene:
+    name: Copyright Hygiene Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify zero copyrighted Amiga assets or prebuilt game binaries
+        run: |
+          set -euo pipefail
+          for dir in OriginalAssets extracted exported_assets overrides overrides_dump; do
+            if [ -e "$dir" ]; then
+              echo "::error::Forbidden directory found in repository: $dir"
+              exit 1
+            fi
+          done
+          FORBIDDEN=$(find . -maxdepth 4 -not -path './.git/*' \( \
+            -iname '*.adf' -o -iname '*.lha' -o -iname '*.lzh' -o -iname '*.ipf' \
+            -o -iname '*.dms' -o -iname '*.zip' -o -iname 'Disk.1' -o -iname '*.Slave' \
+            -o -name 'powerdrome' -o -name 'powerdrome.exe' \
+            -o -name 'PowerDromeRecomp_Launcher' -o -name 'PowerDromeRecomp_Launcher.exe' \
+          \))
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Forbidden files found in repository:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "Copyright hygiene check passed: 0 copyrighted assets or binaries tracked."
+
+  build:
+    name: Build (${{ matrix.os }})
+    needs: copyright-hygiene
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-latest, macos-latest, ubuntu-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux OpenGL & SDL2 build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxfixes-dev libxss-dev libxinerama-dev \
+            libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
+            libasound2-dev libpulse-dev pkg-config
+
+      - name: Configure CMake (Clean-Room C++20)
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DPD_BUILD_LAUNCHER=ON
+          -DPD_FORCE_FETCH_SDL2=ON
+
+      - name: Build PowerDromeRecomp & Native Launcher
+        run: cmake --build build --config Release --parallel
+
+      - name: Syntax-check Python fallback launcher
+        shell: bash
+        run: |
+          if command -v python3 >/dev/null 2>&1; then
+            python3 -m py_compile powerdrome_launcher.py
+          else
+            python -m py_compile powerdrome_launcher.py
+          fi

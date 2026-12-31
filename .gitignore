@@ -49,6 +49,7 @@ _CPack_Packages/
 # Local runtime state & user configs
 powerdrome_settings.cfg
 highscores_local.tab
+imgui.ini
 *.log
 *.ppm
 

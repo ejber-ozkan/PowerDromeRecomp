@@ -1,0 +1,288 @@
+name: Release (Clean-Room Native Launcher & Build Kit)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.1)'
+        required: true
+        default: 'v0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  copyright-hygiene:
+    name: Copyright Hygiene Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify zero copyrighted Amiga assets or prebuilt game binaries
+        run: |
+          set -euo pipefail
+          for dir in OriginalAssets extracted exported_assets overrides overrides_dump; do
+            if [ -e "$dir" ]; then
+              echo "::error::Forbidden directory found in repository: $dir"
+              exit 1
+            fi
+          done
+          FORBIDDEN=$(find . -maxdepth 4 -not -path './.git/*' \( \
+            -iname '*.adf' -o -iname '*.lha' -o -iname '*.lzh' -o -iname '*.ipf' \
+            -o -iname '*.dms' -o -iname '*.zip' -o -iname 'Disk.1' -o -iname '*.Slave' \
+            -o -name 'powerdrome' -o -name 'powerdrome.exe' \
+            -o -name 'PowerDromeRecomp_Launcher' -o -name 'PowerDromeRecomp_Launcher.exe' \
+          \))
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Forbidden files found in repository:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "Copyright hygiene check passed: 0 copyrighted assets or binaries tracked."
+
+  build-launcher:
+    name: Build Native Launcher (${{ matrix.artifact_name }})
+    needs: copyright-hygiene
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_name: windows-x64
+            archive_ext: zip
+          - os: macos-latest
+            artifact_name: macos-arm64
+            archive_ext: zip
+          - os: ubuntu-latest
+            artifact_name: linux-x64
+            archive_ext: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            echo "RELEASE_TAG=${{ inputs.tag }}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Linux OpenGL & SDL2 static build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxfixes-dev libxss-dev libxinerama-dev \
+            libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
+            libasound2-dev libpulse-dev pkg-config
+
+      - name: Configure CMake (Static SDL2 + Native C++20 Launcher)
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DPD_BUILD_LAUNCHER=ON
+          -DPD_FORCE_FETCH_SDL2=ON
+
+      - name: Build Native C++20 Launcher Only (No Prebuilt Game Binary)
+        run: cmake --build build --config Release --target PowerDromeRecomp_Launcher --parallel
+
+      - name: Stage clean-room release archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkgName = "PowerDromeRecomp-$env:RELEASE_TAG-${{ matrix.artifact_name }}"
+          $stage = Join-Path "stage" $pkgName
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+
+          $launcherExe = "build\Release\PowerDromeRecomp_Launcher.exe"
+          if (-not (Test-Path $launcherExe)) {
+            $launcherExe = "PowerDromeRecomp_Launcher.exe"
+          }
+          if (-not (Test-Path $launcherExe)) {
+            throw "PowerDromeRecomp_Launcher.exe not found!"
+          }
+          Copy-Item $launcherExe (Join-Path $stage "PowerDromeRecomp_Launcher.exe")
+
+          $rootFiles = @(
+            "CMakeLists.txt",
+            "README.md",
+            "CHECKSUMS.md",
+            "LICENSE",
+            "THIRD_PARTY_LICENSES.md",
+            "powerdrome_launcher.py",
+            "Launch_Powerdrome.bat"
+          )
+          foreach ($f in $rootFiles) {
+            Copy-Item $f (Join-Path $stage $f)
+          }
+          foreach ($d in @("src", "tools", "shaders", "scripts")) {
+            Copy-Item -Recurse $d (Join-Path $stage $d)
+          }
+
+          # Post-staging copyright & binary hygiene check
+          $bad = Get-ChildItem -Recurse -Path $stage | Where-Object {
+            $_.Name -match '\.(adf|lha|lzh|ipf|dms|Slave)$' -or
+            $_.Name -eq 'Disk.1' -or
+            $_.Name -eq 'powerdrome.exe' -or
+            $_.Name -eq 'powerdrome'
+          }
+          if ($bad) {
+            throw "Forbidden file found in staged archive: $($bad.FullName -join ', ')"
+          }
+
+          $zipPath = Join-Path "dist" "$pkgName.zip"
+          Compress-Archive -Path $stage -DestinationPath $zipPath -Force
+          Get-Item $zipPath | Select-Object Name, Length
+
+      - name: Stage clean-room release archive (macOS & Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PKG_NAME="PowerDromeRecomp-${RELEASE_TAG}-${{ matrix.artifact_name }}"
+          STAGE="stage/${PKG_NAME}"
+          mkdir -p "${STAGE}" dist
+
+          if [ -f "build/PowerDromeRecomp_Launcher" ]; then
+            cp "build/PowerDromeRecomp_Launcher" "${STAGE}/PowerDromeRecomp_Launcher"
+          elif [ -f "PowerDromeRecomp_Launcher" ]; then
+            cp "PowerDromeRecomp_Launcher" "${STAGE}/PowerDromeRecomp_Launcher"
+          else
+            echo "::error::PowerDromeRecomp_Launcher binary not found!"
+            exit 1
+          fi
+          chmod +x "${STAGE}/PowerDromeRecomp_Launcher"
+
+          cp CMakeLists.txt README.md CHECKSUMS.md LICENSE THIRD_PARTY_LICENSES.md powerdrome_launcher.py "${STAGE}/"
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            cp Launch_Powerdrome.command "${STAGE}/"
+            chmod +x "${STAGE}/Launch_Powerdrome.command"
+          else
+            cp Launch_Powerdrome.sh "${STAGE}/"
+            chmod +x "${STAGE}/Launch_Powerdrome.sh"
+          fi
+
+          cp -R src tools shaders scripts "${STAGE}/"
+          chmod +x "${STAGE}/scripts/setup.sh"
+
+          # Post-staging copyright & binary hygiene check
+          BAD=$(find "${STAGE}" \( \
+            -iname '*.adf' -o -iname '*.lha' -o -iname '*.lzh' -o -iname '*.ipf' \
+            -o -iname '*.dms' -o -iname 'Disk.1' -o -iname '*.Slave' \
+            -o -name 'powerdrome' -o -name 'powerdrome.exe' \
+          \))
+          if [ -n "$BAD" ]; then
+            echo "::error::Forbidden file found in staged archive: $BAD"
+            exit 1
+          fi
+
+          if [ "${{ matrix.archive_ext }}" = "zip" ]; then
+            (cd stage && zip -r "../dist/${PKG_NAME}.zip" "${PKG_NAME}")
+          else
+            tar -czf "dist/${PKG_NAME}.tar.gz" -C stage "${PKG_NAME}"
+          fi
+          ls -lh dist/
+
+      - name: Upload platform release archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.artifact_name }}
+          path: dist/PowerDromeRecomp-*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-launcher
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            echo "RELEASE_TAG=${{ inputs.tag }}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download all platform release archives
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum PowerDromeRecomp-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Write release notes
+        run: |
+          cat << 'EOF' > release-notes.md
+          ## PowerDromeRecomp ${RELEASE_TAG} — Clean-Room Static Recompilation (Amiga, 1989)
+
+          > **Bring Your Own Assets (BYOA) — Zero Copyrighted Data Included**
+          > This release contains **no copyrighted Amiga game files, ROMs, graphics, audio, or pre-built `powerdrome` game binaries**. Each archive bundles the standalone **Native C++20 Builder & Launcher (`PowerDromeRecomp_Launcher`)** together with the clean-room C++20 source kit so you can verify your own legally obtained copy of *Powerdrome* (`.adf`, WHDLoad `.lha`, `.zip`, or extracted folder) and build & play natively on your machine.
+
+          ---
+
+          ### Downloads
+
+          | Platform | Archive | Included Native Launcher |
+          | :--- | :--- | :--- |
+          | **Windows (x64)** | `PowerDromeRecomp-${RELEASE_TAG}-windows-x64.zip` | `PowerDromeRecomp_Launcher.exe` (+ `Launch_Powerdrome.bat`) |
+          | **macOS (Apple Silicon)** | `PowerDromeRecomp-${RELEASE_TAG}-macos-arm64.zip` | `PowerDromeRecomp_Launcher` (+ `Launch_Powerdrome.command`) |
+          | **Linux (x64)** | `PowerDromeRecomp-${RELEASE_TAG}-linux-x64.tar.gz` | `PowerDromeRecomp_Launcher` (+ `Launch_Powerdrome.sh`) |
+          | **Checksums** | `SHA256SUMS.txt` | SHA-256 verification hashes for all archives |
+
+          ---
+
+          ### Quick Start
+
+          1. Download and extract the archive for your OS.
+          2. Run **`PowerDromeRecomp_Launcher.exe`** (Windows) or **`./PowerDromeRecomp_Launcher`** (macOS / Linux).
+             - *Built directly in native C++20 (SDL2 + OpenGL 3.3 + Dear ImGui) — zero Python runtime and zero PyInstaller bootloader.*
+          3. Check the **Build Dependencies** bar (CMake 3.20+, Git, and a C++20 compiler) — one-click install and direct download links are built right into the launcher.
+          4. Click **Select Disk / Archive...** (or drag & drop your own `.adf` / WHDLoad `.lha` / `.zip` onto the window, or **Select Folder...** for an already-extracted install).
+          5. Click **Build & Play**! Once compiled, **`powerdrome.exe`** / **`./powerdrome`** is also staged right into the root folder so you can launch it directly anytime.
+
+          ---
+
+          ### Highlights in ${RELEASE_TAG}
+
+          - **Native Cross-Platform C++20 + OpenGL 3.3 Engine** (Windows, macOS, Linux) with smooth **60 FPS** physics interpolation and widescreen support.
+          - **Modern GLSL Post-Processing & Visuals:** Optional CRT-Lottes scanlines, bloom, ACES Filmic tone mapping, procedural HD track/wall textures, rival shadows, animated cockpit lights & stick, plus **Original Amiga 320x200** render scale option.
+          - **Authentic 1989 Amiga Audio Engine:** 4-channel Paula mixer with PAL period/volume pitch ramping, Title Screen Music sequencer parsed dynamically from your `PD` binary, authentic gameplay triggers, plus an optional **Sound FX Pack (`ORIGINAL AMIGA` / `NEW HD`)** toggle via `overrides/PDSounds/`.
+          - **Authentic Gameplay Systems:** Pit-lane entry, repair/tune-up menus, exact track shortcut geometry & flashing tunnel zones, full Championship progression, and **UDP Datalink** 2-player LAN multiplayer.
+          - **Dual Menu Modes:** Authentic 1989 Amiga Icon Deck (with hover labels) and Modern Recomp Menu with full in-game Settings (`F10`), plus Keyboard, Mouse, and Gamepad support.
+          - **Modding Ready:** Export editable PNGs & WAVs directly from the launcher and drop custom replacements into `overrides/`.
+          - **License:** **GNU General Public License v3.0 (`GPL-3.0-or-later`)** — see `LICENSE` and `THIRD_PARTY_LICENSES.md`.
+          EOF
+          sed -i "s/\${RELEASE_TAG}/${RELEASE_TAG}/g" release-notes.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release edit "${RELEASE_TAG}" \
+              --title "PowerDromeRecomp ${RELEASE_TAG}" \
+              --notes-file release-notes.md
+            gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+          else
+            gh release create "${RELEASE_TAG}" release-assets/* \
+              --title "PowerDromeRecomp ${RELEASE_TAG}" \
+              --notes-file release-notes.md
+          fi

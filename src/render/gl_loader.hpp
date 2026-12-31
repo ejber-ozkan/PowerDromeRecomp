@@ -52,9 +52,13 @@
 #define GL_MULTISAMPLE                    0x809D
 #endif
 
+#if !defined(GL_VERSION_2_0) && !defined(__APPLE__)
 typedef char GLchar;
+#endif
+#if !defined(GL_VERSION_1_5) && !defined(__APPLE__)
 typedef ptrdiff_t GLsizeiptr;
 typedef ptrdiff_t GLintptr;
+#endif
 
 namespace pdgl {
 

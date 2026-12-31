@@ -6,11 +6,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(PD_BUILD_LAUNCHER "Build standalone native C++20 GUI Launcher (PowerDromeRecomp_Launcher)" ON)
+option(PD_FORCE_FETCH_SDL2 "Always fetch and statically link SDL2 instead of using system shared SDL2" OFF)
 
 include(FetchContent)
 
 # --- SDL2 (Cross-platform Window, Input, OpenGL Context, Audio) ---
-find_package(SDL2 QUIET)
+if(NOT PD_FORCE_FETCH_SDL2)
+    find_package(SDL2 QUIET)
+endif()
 if(NOT SDL2_FOUND)
     message(STATUS "SDL2 not found locally; fetching SDL2 release-2.30.10 via FetchContent...")
     set(SDL_TEST OFF CACHE BOOL "" FORCE)
